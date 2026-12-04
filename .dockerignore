@@ -1,0 +1,12 @@
+# Only pom.xml and src/ are needed to build the image.
+target/
+.git/
+.idea/
+.vscode/
+*.iml
+*.md
+docs/
+.env
+.env.*
+*:Zone.Identifier
+docker-compose.yml

@@ -1,0 +1,30 @@
+# Every value here can be overridden by an environment variable using Spring's relaxed binding,
+# e.g. spring.datasource.url -> SPRING_DATASOURCE_URL.
+spring:
+  application:
+    name: portscan
+  datasource:
+    url: jdbc:postgresql://localhost:5432/portscan
+    username: portscan
+    password: portscan
+  jpa:
+    open-in-view: false            # no lazy loading from controllers; transactions end in the store
+    hibernate:
+      ddl-auto: none               # the schema belongs to migrations, never to Hibernate
+  threads:
+    virtual:
+      enabled: true                # request handling on virtual threads; scans use their own pool
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Deliberately narrow: never expose env, heapdump, beans, etc.
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

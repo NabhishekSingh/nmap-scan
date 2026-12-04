@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: portscan
+      POSTGRES_USER: portscan
+      POSTGRES_PASSWORD: portscan
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portscan -d portscan"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Not published to the host by default. Uncomment to poke at the database with psql.
+    # ports:
+    #   - "5432:5432"
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8080}:8080"     # API_PORT=18080 docker compose up, if 8080 is taken
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/portscan
+      SPRING_DATASOURCE_USERNAME: portscan
+      SPRING_DATASOURCE_PASSWORD: portscan
+      SCAN_WORKERPOOLSIZE: "8"
+      SCAN_QUEUECAPACITY: "100"
+      SCAN_DEFAULTPORTRANGE: "1-1024"
+      SCAN_DEFAULTSCANTYPE: TCP_CONNECT
+      SCAN_SCANTIMEOUT: 120s
+    # The default TCP_CONNECT scan (nmap -sT) needs no Linux capabilities at all, so we drop
+    # every one of them.
+    cap_drop: [ALL]
+    # TCP_SYN (nmap -sS) needs raw sockets. A non-root process never holds CAP_NET_RAW even
+    # when the container is granted it, so SYN scans need BOTH lines below. This trades away
+    # the non-root default; see README "Scan type and container privileges".
+    # user: "0:0"
+    # cap_add: [NET_RAW]
+
+volumes:
+  pgdata:
