@@ -10,7 +10,12 @@ spring:
   jpa:
     open-in-view: false            # no lazy loading from controllers; transactions end in the store
     hibernate:
-      ddl-auto: none               # the schema belongs to migrations, never to Hibernate
+      ddl-auto: validate           # Flyway owns the schema; Hibernate only checks entities match it
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 100          # a 1-1024 scan writes ~1024 port_result rows in ~11 round trips
+        order_inserts: true
   threads:
     virtual:
       enabled: true                # request handling on virtual threads; scans use their own pool
