@@ -11,7 +11,7 @@ public class ScanExecutionException extends Exception {
     private static final int MAX_DETAIL = 500;
 
     public enum Reason {
-        TIMEOUT, NMAP_ERROR, INSUFFICIENT_PRIVILEGE, PARSE_ERROR, UNRESOLVABLE;
+        TIMEOUT, NMAP_ERROR, INSUFFICIENT_PRIVILEGE, PARSE_ERROR, UNRESOLVABLE, INTERRUPTED;
 
         /** Stable lower-case code, used in scan.failure_reason and as the metrics tag. */
         public String code() {

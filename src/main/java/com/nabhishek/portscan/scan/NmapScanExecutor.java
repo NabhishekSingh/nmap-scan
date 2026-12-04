@@ -58,7 +58,7 @@ public class NmapScanExecutor implements ScanExecutor {
         } catch (InterruptedException e) {
             kill(process); // the worker is being shut down: don't leave nmap running behind us
             Thread.currentThread().interrupt();
-            throw new ScanExecutionException(Reason.NMAP_ERROR, "interrupted while waiting for the scan", e);
+            throw new ScanExecutionException(Reason.INTERRUPTED, "the service shut down mid-scan", e);
         }
 
         int exitCode = process.exitValue();
