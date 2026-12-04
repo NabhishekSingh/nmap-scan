@@ -1,3 +1,5 @@
+name: portscan   # fixed project name, so the network is always "portscan_default"
+
 services:
   db:
     image: postgres:16-alpine
