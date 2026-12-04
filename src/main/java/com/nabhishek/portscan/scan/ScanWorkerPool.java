@@ -3,6 +3,7 @@ package com.nabhishek.portscan.scan;
 import com.nabhishek.portscan.config.ScanProperties;
 import com.nabhishek.portscan.domain.Scan;
 import com.nabhishek.portscan.domain.ScanStatus;
+import com.nabhishek.portscan.metrics.ScanMetrics;
 import com.nabhishek.portscan.persistence.ScanStore;
 import com.nabhishek.portscan.scan.NmapXmlParser.ParsedScan;
 import com.nabhishek.portscan.scan.ScanExecutionException.Reason;
@@ -30,7 +31,6 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class ScanWorkerPool {
 
-    public static final String QUEUE_FULL = "queue_full";
     private static final Logger log = LoggerFactory.getLogger(ScanWorkerPool.class);
 
     private final ThreadPoolExecutor executor;
@@ -38,14 +38,16 @@ public class ScanWorkerPool {
     private final HostResolver resolver;
     private final ScanExecutor scanner;
     private final NmapXmlParser parser;
+    private final ScanMetrics metrics;
     private final Duration scanTimeout;
 
     public ScanWorkerPool(ScanProperties properties, ScanStore store, HostResolver resolver,
-                          ScanExecutor scanner, NmapXmlParser parser) {
+                          ScanExecutor scanner, NmapXmlParser parser, ScanMetrics metrics) {
         this.store = store;
         this.resolver = resolver;
         this.scanner = scanner;
         this.parser = parser;
+        this.metrics = metrics;
         this.scanTimeout = properties.scanTimeout();
         this.executor = new ThreadPoolExecutor(
                 properties.workerPoolSize(), properties.workerPoolSize(), 0L, TimeUnit.MILLISECONDS,
@@ -69,7 +71,8 @@ public class ScanWorkerPool {
 
     private void rejectWhenFull(Runnable job, ThreadPoolExecutor pool) {
         UUID scanId = ((ScanJob) job).scan.id();
-        store.markFailed(scanId, ScanStatus.FAILED, QUEUE_FULL, null, Instant.now());
+        store.markFailed(scanId, ScanStatus.FAILED, ScanMetrics.QUEUE_FULL, null, Instant.now());
+        metrics.scanFailed(ScanMetrics.QUEUE_FULL);
         throw new RejectedExecutionException("scan queue is full (" + pool.getQueue().size() + " waiting)");
     }
 
@@ -77,21 +80,26 @@ public class ScanWorkerPool {
     void runScan(Scan scan) {
         InetAddress resolvedIp = null;
         try {
-            store.markRunning(scan.id(), Instant.now());
+            Instant startedAt = Instant.now();
+            store.markRunning(scan.id(), startedAt);
             resolvedIp = resolver.resolve(scan.target())
                     .orElseThrow(() -> new ScanExecutionException(Reason.UNRESOLVABLE, null));
             ScanOutput output = scanner.execute(
                     new ScanCommand(scan.target(), resolvedIp, scan.scanType(), scan.portRange(), scanTimeout));
             ParsedScan parsed = parser.parse(output.rawXml());
-            store.markCompleted(scan.id(), resolvedIp, parsed.nmapVersion(), parsed.ports(), rawOutput(output), Instant.now());
+            Instant completedAt = Instant.now();
+            store.markCompleted(scan.id(), resolvedIp, parsed.nmapVersion(), parsed.ports(), rawOutput(output), completedAt);
+            metrics.scanCompleted(Duration.between(startedAt, completedAt));
             log.info("Scan {} of {} completed: {} ports reported", scan.id(), scan.target().value(), parsed.ports().size());
         } catch (ScanExecutionException e) {
             ScanStatus status = e.reason() == Reason.TIMEOUT ? ScanStatus.TIMED_OUT : ScanStatus.FAILED;
             log.warn("Scan {} of {} {}: {}", scan.id(), scan.target().value(), status, e.failureReason());
             recordFailure(scan.id(), status, e.failureReason(), resolvedIp);
+            metrics.scanFailed(e.reason().code());
         } catch (RuntimeException e) {
             log.error("Scan {} failed unexpectedly", scan.id(), e);
-            recordFailure(scan.id(), ScanStatus.FAILED, "internal_error", resolvedIp);
+            recordFailure(scan.id(), ScanStatus.FAILED, ScanMetrics.INTERNAL_ERROR, resolvedIp);
+            metrics.scanFailed(ScanMetrics.INTERNAL_ERROR);
         }
     }
 

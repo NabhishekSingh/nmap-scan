@@ -9,6 +9,7 @@ import com.nabhishek.portscan.domain.Target;
 import com.nabhishek.portscan.domain.diff.DiffCalculator;
 import com.nabhishek.portscan.domain.diff.ScanDiff;
 import com.nabhishek.portscan.domain.diff.ScanSnapshot;
+import com.nabhishek.portscan.metrics.ScanMetrics;
 import com.nabhishek.portscan.persistence.ScanStore;
 import com.nabhishek.portscan.validation.TargetValidator;
 import org.slf4j.Logger;
@@ -43,13 +44,16 @@ public class ScanService {
     private final ScanStore store;
     private final ScanWorkerPool workers;
     private final ScanProperties properties;
+    private final ScanMetrics metrics;
     private final DiffCalculator diffCalculator = new DiffCalculator(); // pure: nothing to inject
 
-    public ScanService(TargetValidator validator, ScanStore store, ScanWorkerPool workers, ScanProperties properties) {
+    public ScanService(TargetValidator validator, ScanStore store, ScanWorkerPool workers, ScanProperties properties,
+                       ScanMetrics metrics) {
         this.validator = validator;
         this.store = store;
         this.workers = workers;
         this.properties = properties;
+        this.metrics = metrics;
     }
 
     /** All-or-nothing: if any target is invalid, nothing is queued. Returns immediately. */
@@ -82,6 +86,7 @@ public class ScanService {
         }
         Scan queued = store.createQueuedScan(hostId, type, range, Instant.now());
         workers.submit(queued); // queue full: marks it FAILED(queue_full) and throws -> 503
+        metrics.scanSubmitted();
         return new SubmittedScan(queued.id(), target.value(), ScanStatus.QUEUED, false);
     }
 
@@ -130,6 +135,7 @@ public class ScanService {
         Instant processStart = Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime());
         int orphaned = store.markOrphanedScansFailed(processStart);
         if (orphaned > 0) {
+            metrics.scansFailed(ScanMetrics.ORPHANED_BY_RESTART, orphaned);
             log.warn("Marked {} scans from a previous run as FAILED (orphaned_by_restart)", orphaned);
         }
     }
