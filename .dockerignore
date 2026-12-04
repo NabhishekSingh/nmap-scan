@@ -6,6 +6,7 @@ target/
 *.iml
 *.md
 docs/
+postman/
 .env
 .env.*
 *:Zone.Identifier

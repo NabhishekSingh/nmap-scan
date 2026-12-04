@@ -264,6 +264,33 @@ What is tested is a strategy, not a coverage number: the security boundary
 nmap output, process timeouts with a real `sleep`, the diff algorithm exhaustively, and two
 end-to-end flows. Getters, DTO mapping and Spring wiring are deliberately not unit-tested.
 
+### Against the running stack: Postman
+
+`postman/portscan.postman_collection.json` calls every endpoint and checks each response:
+parallel scans, history, diffs, every error case from the brief, typed failures, deduplication
+and metrics (39 requests, 111 assertions). It only scans containers on your own machine.
+
+1. In Postman: **Import**, then pick the file. If the API is not on `localhost:8080`, change the
+   `baseUrl` collection variable. (Postman on the web needs the Postman Desktop Agent to reach
+   `localhost`.)
+2. **Run collection**, select folders **1-6**, and run. They need nothing else.
+3. Folders **7 and 8** are the diff walkthrough above. Each starts with a terminal step,
+   written in that folder's description: start the demo container, run folder 7, change its
+   ports, then run folder 8.
+
+The same collection runs headless with Newman (folders 1-6):
+
+```bash
+docker run --rm --network host -v "$PWD/postman:/etc/newman" postman/newman:6-alpine \
+  run portscan.postman_collection.json \
+  --folder "1. Health" --folder "2. Scan two hosts in parallel" \
+  --folder "3. History and diff of one host" --folder "4. Invalid input and errors" \
+  --folder "5. Typed failures and duplicate requests" --folder "6. Metrics"
+```
+
+The TCP_SYN request in folder 5 expects `insufficient_privilege`. If you enabled the
+root + `NET_RAW` lines in `docker-compose.yml`, that scan completes and that one test fails.
+
 ## Configuration
 
 Every setting can be overridden by environment variable (in `docker-compose.yml` or your shell).

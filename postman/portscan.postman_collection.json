@@ -1,0 +1,1841 @@
+{
+  "info": {
+    "name": "Port Scan History Service",
+    "description": "Exercises every endpoint of the Port Scan History Service, with tests on every request.\n\n**Before you start:** `docker compose up --build` and wait for `/actuator/health` to be UP. If the API is not on port 8080, change the `baseUrl` collection variable.\n\n**Run it:** open the Collection Runner and run folders **1-6** in one go; they need nothing else. Folders **7 and 8** (the diff walkthrough) each need one terminal step first, described in the folder. Run 7, do the step, then run 8.\n\nEvery scan here targets a container on your own machine (`db`, `127.0.0.1` inside the API container, and the throwaway `portscan-demo` container). Nothing outside your machine is scanned.\n\nScan ids are passed between requests in collection variables. Requests that fetch a scan wait for it to finish first (see the collection-level pre-request script).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Scans run in the background. Before any GET /api/v1/scans/{id}, wait (up to ~15 s) until",
+          "// that scan has finished, so the response shows its final state rather than QUEUED/RUNNING.",
+          "const target = pm.variables.replaceIn(pm.request.url.toString());",
+          "if (pm.request.method === 'GET' && /\\/api\\/v1\\/scans\\/[0-9a-f-]{36}$/.test(target)) {",
+          "    let attempts = 0;",
+          "    const poll = () => pm.sendRequest(target, (err, res) => {",
+          "        const status = !err && res.code === 200 ? res.json().status : null;",
+          "        if ((status === 'QUEUED' || status === 'RUNNING') && ++attempts < 30) {",
+          "            setTimeout(poll, 500);",
+          "        }",
+          "    });",
+          "    poll();",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// The brief: \"All responses should be returned as JSON\". The Prometheus scrape endpoint is the",
+          "// one deliberate exception (it uses Prometheus' text format).",
+          "if (!pm.request.url.toString().includes('/actuator/prometheus')) {",
+          "    pm.test('Response is JSON', () => {",
+          "        pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/json/);",
+          "    });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "dbScanId",
+      "value": ""
+    },
+    {
+      "key": "localScanId",
+      "value": ""
+    },
+    {
+      "key": "dbStartedAt",
+      "value": ""
+    },
+    {
+      "key": "dbCompletedAt",
+      "value": ""
+    },
+    {
+      "key": "synScanId",
+      "value": ""
+    },
+    {
+      "key": "unresolvableScanId",
+      "value": ""
+    },
+    {
+      "key": "demoScanBefore",
+      "value": ""
+    },
+    {
+      "key": "demoScanAfter",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "description": "Is the service up?",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Service is UP', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().status).to.eql('UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Scan two hosts in parallel",
+      "description": "Brief: *initiating a scan* and *multiple hosts scanned in parallel*. Starts scans of `db` (the Postgres container) and `127.0.0.1` (the API container itself), then reads both results.",
+      "item": [
+        {
+          "name": "Start scans of two targets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(2));",
+                  "pm.collectionVariables.set('dbScanId', scans[0].scanId);",
+                  "pm.collectionVariables.set('localScanId', scans[1].scanId);",
+                  "",
+                  "pm.test('Targets come back in request order, normalised', () => {",
+                  "    pm.expect(scans.map(s => s.target)).to.eql(['db', '127.0.0.1']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"db\",\n    \"127.0.0.1\"\n  ],\n  \"portRange\": \"5400-5500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get scan result: db",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.collectionVariables.set('dbStartedAt', scan.startedAt);",
+                  "pm.collectionVariables.set('dbCompletedAt', scan.completedAt);",
+                  "pm.test('Scan COMPLETED', () => pm.expect(scan.status).to.eql('COMPLETED'));",
+                  "pm.test('Defaults applied: TCP_CONNECT', () => pm.expect(scan.scanType).to.eql('TCP_CONNECT'));",
+                  "pm.test('Every port in the range has a state', () => pm.expect(scan.ports).to.have.lengthOf(101));",
+                  "pm.test('Postgres port 5432 is OPEN', () => {",
+                  "    pm.expect(scan.openPorts).to.eql([5432]);",
+                  "    pm.expect(scan.ports.find(p => p.port === 5432).state).to.eql('OPEN');",
+                  "});",
+                  "pm.test('Resolved IP was recorded', () => pm.expect(scan.resolvedIp).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{dbScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{dbScanId}}"
+              ]
+            },
+            "description": "`openPorts` is the quick answer; `ports` has the state of every port scanned (CLOSED vs FILTERED matters when debugging a firewall)."
+          }
+        },
+        {
+          "name": "Get scan result: 127.0.0.1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.test('Scan COMPLETED', () => pm.expect(scan.status).to.eql('COMPLETED'));",
+                  "pm.test('Nothing listens on 5400-5500 inside the API container', () => {",
+                  "    pm.expect(scan.openPorts).to.eql([]);",
+                  "    pm.expect(scan.ports.every(p => p.state === 'CLOSED')).to.be.true;",
+                  "});",
+                  "pm.test('The two scans ran in parallel (their run times overlap)', () => {",
+                  "    const dbStart = new Date(pm.variables.get('dbStartedAt'));",
+                  "    const dbEnd = new Date(pm.variables.get('dbCompletedAt'));",
+                  "    pm.expect(new Date(scan.startedAt) < dbEnd && dbStart < new Date(scan.completedAt)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{localScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{localScanId}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. History and diff of one host",
+      "description": "Brief: *retrieving results of recent scans* and *retrieving changes between scans*. `db` does not change, so its diff is empty (or `insufficientHistory` on the very first run).",
+      "item": [
+        {
+          "name": "Scan history of db (newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with the host\\'s completed scans', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.target).to.eql('db');",
+                  "    pm.expect(body.scans.length).to.be.at.least(1);",
+                  "    pm.expect(body.scans.every(s => s.status === 'COMPLETED')).to.be.true;",
+                  "});",
+                  "pm.test('Newest first: the scan we just ran is on top', () => {",
+                  "    pm.expect(body.scans[0].scanId).to.eql(pm.variables.get('dbScanId'));",
+                  "    const times = body.scans.map(s => new Date(s.completedAt).getTime());",
+                  "    pm.expect(times).to.eql([...times].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/db/scans?limit=20&offset=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "db",
+                "scans"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "History limit is capped at 100",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Effective limit is reported as 100', () => pm.expect(pm.response.json().limit).to.eql(100));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/db/scans?limit=500",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "db",
+                "scans"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "500"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Diff of db (latest two scans)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const diff = pm.response.json();",
+                  "pm.test('200 even with little history', () => pm.response.to.have.status(200));",
+                  "pm.test('Compares against the latest scan', () => pm.expect(diff.to.scanId).to.eql(pm.variables.get('dbScanId')));",
+                  "pm.test('Nothing changed on db', () => pm.expect(diff.changes).to.eql([]));",
+                  "if (diff.insufficientHistory) {",
+                  "    pm.test('First run: insufficientHistory, no \"from\" scan', () => pm.expect(diff.from).to.be.undefined);",
+                  "} else {",
+                  "    pm.test('comparedRange is reported', () => pm.expect(diff.comparedRange).to.be.a('string'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/db/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "db",
+                "diff"
+              ]
+            },
+            "description": "With one completed scan this is still a 200 with `insufficientHistory: true`. Run the collection twice to see a full (empty) diff."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Invalid input and errors",
+      "description": "Brief: *returning an error for an invalid IP address or hostname*. Every error has the same `application/problem+json` shape.",
+      "item": [
+        {
+          "name": "Invalid hostname is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});",
+                  "",
+                  "pm.test('The offending value is named', () => pm.expect(pm.response.json().detail).to.include(\"'exa mple.com'\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"exa mple.com\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Invalid IP address is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"999.999.999.999\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Shell injection is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"example.com; rm -rf /\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "nmap option injection is rejected",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "No shell metacharacters here: this would be read by nmap as an option if a target could start with '-'.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"-oN /etc/passwd\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Echoed input is HTML-escaped",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});",
+                  "",
+                  "pm.test('No raw <script> reflected back', () => {",
+                  "    const detail = pm.response.json().detail;",
+                  "    pm.expect(detail).to.include('&lt;script&gt;');",
+                  "    pm.expect(detail).to.not.include('<script>');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"<script>alert(1)</script>\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "One bad target rejects the whole request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"10.255.255.254\",\n    \"bad host\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "...so the valid target was never queued",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 not-found, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/not-found$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/10.255.255.254/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "10.255.255.254",
+                "scans"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Invalid port range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"db\"\n  ],\n  \"portRange\": \"0-99999\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown scan type",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 malformed-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/malformed-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"db\"\n  ],\n  \"scanType\": \"XMAS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Too many targets (21, max 20)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});",
+                  "",
+                  "pm.test('Says why', () => pm.expect(pm.response.json().detail).to.include('too many targets'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"10.0.0.1\",\n    \"10.0.0.2\",\n    \"10.0.0.3\",\n    \"10.0.0.4\",\n    \"10.0.0.5\",\n    \"10.0.0.6\",\n    \"10.0.0.7\",\n    \"10.0.0.8\",\n    \"10.0.0.9\",\n    \"10.0.0.10\",\n    \"10.0.0.11\",\n    \"10.0.0.12\",\n    \"10.0.0.13\",\n    \"10.0.0.14\",\n    \"10.0.0.15\",\n    \"10.0.0.16\",\n    \"10.0.0.17\",\n    \"10.0.0.18\",\n    \"10.0.0.19\",\n    \"10.0.0.20\",\n    \"10.0.0.21\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Empty target list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 malformed-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/malformed-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"targets\": [",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown scan id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 not-found, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/not-found$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Malformed scan id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 malformed-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/malformed-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/not-a-uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "not-a-uuid"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Host that was never scanned",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 not-found, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/not-found$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/never-scanned.example/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "never-scanned.example",
+                "scans"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Invalid hostname in the URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-target, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-target$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/bad_host/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "bad_host",
+                "diff"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Diff needs both 'from' and 'to'",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 invalid-request, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/invalid-request$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/db/diff?from={{dbScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "db",
+                "diff"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{dbScanId}}"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Diff refuses scans of another host",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 not-found, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/not-found$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/db/diff?from={{dbScanId}}&to={{localScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "db",
+                "diff"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{dbScanId}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{localScanId}}"
+                }
+              ]
+            },
+            "description": "`localScanId` is a scan of 127.0.0.1, not of db."
+          }
+        },
+        {
+          "name": "Unknown endpoint",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 not-found, as application/problem+json', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.match(/\\/not-found$/);",
+                  "    pm.expect(body).to.have.all.keys('type', 'title', 'status', 'detail', 'instance');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/nope",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "nope"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Typed failures and duplicate requests",
+      "description": "Failed scans end with a readable `failureReason` instead of an opaque error, and a duplicate of an in-flight scan reuses its id.",
+      "item": [
+        {
+          "name": "TCP_SYN scan (needs root)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(1));",
+                  "pm.collectionVariables.set('synScanId', scans[0].scanId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"db\"\n  ],\n  \"portRange\": \"5432\",\n  \"scanType\": \"TCP_SYN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get TCP_SYN scan: fails with insufficient_privilege",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.test('FAILED with a reason that names the fix', () => {",
+                  "    pm.expect(scan.status).to.eql('FAILED');",
+                  "    pm.expect(scan.failureReason).to.match(/^insufficient_privilege/);",
+                  "    pm.expect(scan.failureReason).to.include('CAP_NET_RAW');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{synScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{synScanId}}"
+              ]
+            },
+            "description": "The container runs unprivileged on purpose. If you enabled `user: \"0:0\"` + `cap_add: [NET_RAW]` in docker-compose.yml, this scan COMPLETES instead and the test fails."
+          }
+        },
+        {
+          "name": "Scan of an unresolvable hostname",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(1));",
+                  "pm.collectionVariables.set('unresolvableScanId', scans[0].scanId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"no-such-host.invalid\"\n  ],\n  \"portRange\": \"80\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get unresolvable scan: FAILED(unresolvable)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.test('FAILED as unresolvable, not a 500', () => {",
+                  "    pm.expect(scan.status).to.eql('FAILED');",
+                  "    pm.expect(scan.failureReason).to.eql('unresolvable');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{unresolvableScanId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{unresolvableScanId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Same target twice: deduplicated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(2));",
+                  "",
+                  "",
+                  "pm.test('The second request reuses the first scan', () => {",
+                  "    pm.expect(scans[1].scanId).to.eql(scans[0].scanId);",
+                  "    pm.expect(scans[0].deduplicated).to.be.false;",
+                  "    pm.expect(scans[1].deduplicated).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"127.0.0.1\",\n    \"127.0.0.1\"\n  ],\n  \"portRange\": \"1-10000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Metrics",
+      "description": "Bonus: metrics to track API behaviour.",
+      "item": [
+        {
+          "name": "Prometheus metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const text = pm.response.text();",
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "['portscan_scans_submitted_total', 'portscan_scans_completed_total', 'portscan_scans_failed_total',",
+                  " 'portscan_scan_duration_seconds', 'portscan_queue_depth', 'portscan_workers_active',",
+                  " 'reason=\"insufficient_privilege\"', 'reason=\"unresolvable\"'].forEach(metric =>",
+                  "    pm.test('Exports ' + metric, () => pm.expect(text).to.include(metric)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/prometheus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Sensitive actuator endpoints are not exposed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('/actuator/env is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/env",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "env"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Diff walkthrough, part 1: before the change",
+      "description": "Brief: *if port 80 is open on the most recent scan and was not previously, that should be called out*.\n\n**Terminal step, before running this folder:** start a throwaway target that listens on ports 8080 and 8443:\n\n```\ndocker run -d --rm --name portscan-demo --network portscan_default alpine:3 sh -c 'nc -lk -p 8080 -e true & nc -lk -p 8443 -e true & wait'\n```\n\nThen run this folder. It scans the target and expects 8080 and 8443 open.",
+      "item": [
+        {
+          "name": "Scan demo host (before)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(1));",
+                  "pm.collectionVariables.set('demoScanBefore', scans[0].scanId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"portscan-demo\"\n  ],\n  \"portRange\": \"8000-8500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get demo scan (before): 8080 and 8443 open",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.test('COMPLETED (if FAILED/unresolvable: is the portscan-demo container running? see folder description)',",
+                  "    () => pm.expect(scan.status).to.eql('COMPLETED'));",
+                  "pm.test('8080 and 8443 are open', () => pm.expect(scan.openPorts).to.eql([8080, 8443]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{demoScanBefore}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{demoScanBefore}}"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Diff walkthrough, part 2: after the change",
+      "description": "**Terminal step, before running this folder:** \"change the firewall\" by closing 8443 and opening 8081:\n\n```\ndocker exec portscan-demo sh -c 'pkill -f \"[n]c -lk -p 8443\"'\ndocker exec -d portscan-demo nc -lk -p 8081 -e true\n```\n\nThen run this folder. It scans again and asks what changed. Clean up afterwards with `docker rm -f portscan-demo`.\n\nTo repeat the walkthrough: `docker rm -f portscan-demo`, then start again from folder 7's terminal step.",
+      "item": [
+        {
+          "name": "Scan demo host (after)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('202 Accepted: queued, not finished', () => pm.response.to.have.status(202));",
+                  "const scans = pm.response.json().scans;",
+                  "pm.test('One scan id per target', () => pm.expect(scans).to.have.lengthOf(1));",
+                  "pm.collectionVariables.set('demoScanAfter', scans[0].scanId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targets\": [\n    \"portscan-demo\"\n  ],\n  \"portRange\": \"8000-8500\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get demo scan (after): 8080 and 8081 open",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const scan = pm.response.json();",
+                  "pm.test('COMPLETED', () => pm.expect(scan.status).to.eql('COMPLETED'));",
+                  "pm.test('8080 and 8081 are open (did you run the terminal step?)', () => pm.expect(scan.openPorts).to.eql([8080, 8081]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/scans/{{demoScanAfter}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scans",
+                "{{demoScanAfter}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Diff: what changed since the last scan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const diff = pm.response.json();",
+                  "pm.test('Compares the two scans of this walkthrough', () => {",
+                  "    pm.expect(diff.insufficientHistory).to.be.false;",
+                  "    pm.expect(diff.from.scanId).to.eql(pm.variables.get('demoScanBefore'));",
+                  "    pm.expect(diff.to.scanId).to.eql(pm.variables.get('demoScanAfter'));",
+                  "    pm.expect(diff.comparedRange).to.eql('8000-8500');",
+                  "    pm.expect(diff.resolvedIpChanged).to.be.false;",
+                  "});",
+                  "pm.test('8081 is called out as NEWLY_OPEN (was CLOSED)', () => {",
+                  "    const c = diff.changes.find(x => x.port === 8081);",
+                  "    pm.expect(c).to.include({changeType: 'NEWLY_OPEN', previousState: 'CLOSED', currentState: 'OPEN'});",
+                  "});",
+                  "pm.test('8443 is called out as NEWLY_CLOSED (was OPEN)', () => {",
+                  "    const c = diff.changes.find(x => x.port === 8443);",
+                  "    pm.expect(c).to.include({changeType: 'NEWLY_CLOSED', previousState: 'OPEN', currentState: 'CLOSED'});",
+                  "});",
+                  "pm.test('Nothing else changed; ordered by port', () => pm.expect(diff.changes.map(x => x.port)).to.eql([8081, 8443]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/portscan-demo/diff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "portscan-demo",
+                "diff"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Diff two chosen scans (reversed order)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const changes = pm.response.json().changes;",
+                  "pm.test('Same scans, opposite direction: 8081 closed, 8443 opened', () => {",
+                  "    pm.expect(changes.map(c => [c.port, c.changeType])).to.eql([[8081, 'NEWLY_CLOSED'], [8443, 'NEWLY_OPEN']]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/hosts/portscan-demo/diff?from={{demoScanAfter}}&to={{demoScanBefore}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "hosts",
+                "portscan-demo",
+                "diff"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{demoScanAfter}}"
+                },
+                {
+                  "key": "to",
+                  "value": "{{demoScanBefore}}"
+                }
+              ]
+            },
+            "description": "Any two completed scans of the same host can be compared, in the order you give."
+          }
+        }
+      ]
+    }
+  ]
+}
