@@ -1,0 +1,14 @@
+# Integration-test overrides, activated by @ActiveProfiles("test").
+# The datasource comes from a Testcontainers Postgres via @ServiceConnection, and nmap is
+# replaced by FakeScanExecutor, so these tests need a Docker socket but no nmap or network.
+scan:
+  worker-pool-size: 4
+  queue-capacity: 10
+  scan-timeout: 10s
+  resolve-timeout: 2s
+
+logging:
+  level:
+    org.testcontainers: WARN
+    tc: WARN
+    com.github.dockerjava: WARN
