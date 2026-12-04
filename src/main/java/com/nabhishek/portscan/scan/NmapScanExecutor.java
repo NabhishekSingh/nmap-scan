@@ -69,11 +69,15 @@ public class NmapScanExecutor implements ScanExecutor {
         return new ScanOutput(stdout.join(), exitCode, elapsed);
     }
 
-    /** nmap exits non-zero for genuine errors. Name the privilege case explicitly: it is the common one. */
+    /**
+     * nmap exits non-zero for genuine errors. Name the privilege case explicitly: it is the common
+     * one. Non-root says "requires root privileges"; root without CAP_NET_RAW says
+     * "dnet: Failed to open device eth0" (both observed from nmap 7.80 in this image).
+     */
     private static ScanExecutionException failure(int exitCode, String stderr) {
         String err = stderr.strip();
-        if (err.contains("requires root privileges") || err.contains("Operation not permitted")
-                || err.contains("raw socket")) {
+        if (err.contains("requires root privileges") || err.contains("Failed to open device")
+                || err.contains("Operation not permitted") || err.contains("raw socket")) {
             return new ScanExecutionException(Reason.INSUFFICIENT_PRIVILEGE,
                     "this scan type needs raw sockets (root with CAP_NET_RAW) and the service runs unprivileged;"
                             + " use TCP_CONNECT, or see README 'Scan type and container privileges'. nmap said: " + err);

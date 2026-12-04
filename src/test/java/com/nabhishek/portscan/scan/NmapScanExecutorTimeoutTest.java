@@ -68,12 +68,22 @@ class NmapScanExecutorTimeoutTest {
                 });
     }
 
+    /** Root but without CAP_NET_RAW (e.g. cap_drop: [ALL] and no cap_add): a different message. */
+    @Test
+    void rootWithoutRawSocketCapabilityIsAlsoInsufficientPrivilege() {
+        List<String> rootWithoutNetRaw = List.of("sh", "-c", "echo 'dnet: Failed to open device eth0' >&2; exit 1");
+
+        assertThatThrownBy(() -> executor.run(rootWithoutNetRaw, TIMEOUT))
+                .isInstanceOfSatisfying(ScanExecutionException.class,
+                        e -> assertThat(e.reason()).isEqualTo(Reason.INSUFFICIENT_PRIVILEGE));
+    }
+
     @Test
     void nonZeroExitIsAnNmapErrorCarryingStderr() {
-        assertThatThrownBy(() -> executor.run(List.of("sh", "-c", "echo 'Failed to open device' >&2; exit 2"), TIMEOUT))
+        assertThatThrownBy(() -> executor.run(List.of("sh", "-c", "echo 'Unknown argument' >&2; exit 2"), TIMEOUT))
                 .isInstanceOfSatisfying(ScanExecutionException.class, e -> {
                     assertThat(e.reason()).isEqualTo(Reason.NMAP_ERROR);
-                    assertThat(e.getMessage()).contains("exited with 2").contains("Failed to open device");
+                    assertThat(e.getMessage()).contains("exited with 2").contains("Unknown argument");
                 });
     }
 
