@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///snap/nmap/5476/usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.993 scan initiated Fri Dec  4 06:22:39 2026 as: /snap/nmap/5476/usr/bin/nmap -oX - -Pn -sT -p 1-100 no-such-host.invalid -->
+<nmaprun scanner="nmap" args="/snap/nmap/5476/usr/bin/nmap -oX - -Pn -sT -p 1-100 no-such-host.invalid" start="1796365359" startstr="Fri Dec  4 06:22:39 2026" version="7.993" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="100" services="1-100"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<runstats><finished time="1796365359" timestr="Fri Dec  4 06:22:39 2026" summary="Nmap done at Fri Dec  4 06:22:39 2026; 0 IP addresses (0 hosts up) scanned in 0.55 seconds" elapsed="0.55" exit="success"/><hosts up="0" down="0" total="0"/>
+</runstats>
+</nmaprun>

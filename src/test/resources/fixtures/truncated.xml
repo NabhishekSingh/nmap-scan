@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TODO: PLACEHOLDER, not captured output. Replace before submission with:
+     nmap -oX - -Pn -sT -p 1-1024 scanme.nmap.org > normal-host.xml
+     Hand-written to match nmap 7.80's XML (the version in the runtime image). -->
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.80 scan initiated Fri

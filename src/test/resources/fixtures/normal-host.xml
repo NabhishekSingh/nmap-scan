@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- TODO: PLACEHOLDER, not captured output. Replace before submission with:
+     nmap -oX - -Pn -sT -p 1-1024 scanme.nmap.org > normal-host.xml
+     Hand-written to match nmap 7.80's XML (the version in the runtime image). -->
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.80 scan initiated Fri Dec  4 06:30:00 2026 as: nmap -oX - -Pn -sT -p 1-1024 scanme.nmap.org -->
+<nmaprun scanner="nmap" args="nmap -oX - -Pn -sT -p 1-1024 scanme.nmap.org" start="1796365800" startstr="Fri Dec  4 06:30:00 2026" version="7.80" xmloutputversion="1.04">
+<scaninfo type="connect" protocol="tcp" numservices="1024" services="1-1024"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1796365800" endtime="1796365812"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="45.33.32.156" addrtype="ipv4"/>
+<hostnames>
+<hostname name="scanme.nmap.org" type="user"/>
+<hostname name="scanme.nmap.org" type="PTR"/>
+</hostnames>
+<ports><extraports state="closed" count="1021">
+<extrareasons reason="conn-refused" count="1021"/>
+</extraports>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ssh" method="table" conf="3"/></port>
+<port protocol="tcp" portid="25"><state state="filtered" reason="no-response" reason_ttl="0"/><service name="smtp" method="table" conf="3"/></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="http" method="table" conf="3"/></port>
+</ports>
+<times srtt="187452" rttvar="3215" to="200312"/>
+</host>
+<runstats><finished time="1796365812" timestr="Fri Dec  4 06:30:12 2026" elapsed="12.41" summary="Nmap done at Fri Dec  4 06:30:12 2026; 1 IP address (1 host up) scanned in 12.41 seconds" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

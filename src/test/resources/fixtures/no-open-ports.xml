@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.80 scan initiated Fri Dec  4 06:26:22 2026 as: nmap -oX - -Pn -sT -p 1-100 127.0.0.1 -->
+<nmaprun scanner="nmap" args="nmap -oX - -Pn -sT -p 1-100 127.0.0.1" start="1796365582" startstr="Fri Dec  4 06:26:22 2026" version="7.80" xmloutputversion="1.04">
+<scaninfo type="connect" protocol="tcp" numservices="100" services="1-100"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1796365582" endtime="1796365582"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="127.0.0.1" addrtype="ipv4"/>
+<hostnames>
+<hostname name="localhost" type="PTR"/>
+</hostnames>
+<ports><extraports state="closed" count="100">
+<extrareasons reason="conn-refused" count="100"/>
+</extraports>
+</ports>
+<times srtt="110" rttvar="105" to="100000"/>
+</host>
+<runstats><finished time="1796365582" timestr="Fri Dec  4 06:26:22 2026" elapsed="0.02" summary="Nmap done at Fri Dec  4 06:26:22 2026; 1 IP address (1 host up) scanned in 0.02 seconds" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>
