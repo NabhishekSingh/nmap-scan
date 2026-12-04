@@ -90,19 +90,17 @@ public class ScanService {
     }
 
     /** Completed scans, newest first. Empty if the target has never been submitted. */
-    public Optional<HistoryPage> history(String rawTarget, int limit, int offset) {
+    public Optional<HistoryPage> history(Target target, int limit, int offset) {
         if (limit < 1 || offset < 0) {
             throw new IllegalArgumentException("limit must be >= 1 and offset >= 0");
         }
-        Target target = validator.validate(rawTarget);
         int cappedLimit = Math.min(limit, properties.historyPageSizeMax());
         return store.findHostId(target).map(hostId ->
                 new HistoryPage(target, cappedLimit, offset, store.findRecentCompleted(hostId, cappedLimit, offset)));
     }
 
     /** The two most recent completed scans. Empty only if the target is unknown. */
-    public Optional<ScanDiff> diffForTarget(String rawTarget) {
-        Target target = validator.validate(rawTarget);
+    public Optional<ScanDiff> diffForTarget(Target target) {
         return store.findHostId(target).map(hostId -> {
             List<ScanSnapshot> newestFirst = store.findLastTwoCompleted(hostId);
             if (newestFirst.size() < 2) {
@@ -113,8 +111,7 @@ public class ScanService {
     }
 
     /** Two specific scans, in the caller's order. Empty unless both are completed scans of this target. */
-    public Optional<ScanDiff> diffBetween(String rawTarget, UUID fromScanId, UUID toScanId) {
-        Target target = validator.validate(rawTarget);
+    public Optional<ScanDiff> diffBetween(Target target, UUID fromScanId, UUID toScanId) {
         return store.findHostId(target).flatMap(hostId -> {
             Optional<ScanSnapshot> from = store.findCompletedSnapshot(hostId, fromScanId);
             Optional<ScanSnapshot> to = store.findCompletedSnapshot(hostId, toScanId);
