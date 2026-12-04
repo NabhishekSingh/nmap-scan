@@ -23,6 +23,17 @@ spring:
 server:
   port: 8080
 
+# Scan behaviour. Each value is overridable by environment variable (see README).
+scan:
+  worker-pool-size: 8          # SCAN_WORKERPOOLSIZE        concurrent nmap processes
+  queue-capacity: 100          # SCAN_QUEUECAPACITY         waiting scans before we answer 503
+  default-port-range: "1-1024" # SCAN_DEFAULTPORTRANGE
+  default-scan-type: TCP_CONNECT # SCAN_DEFAULTSCANTYPE     unprivileged; see README
+  scan-timeout: 120s           # SCAN_SCANTIMEOUT           per scan, enforced on the process
+  resolve-timeout: 5s          # SCAN_RESOLVETIMEOUT        DNS lookup before each scan
+  max-targets-per-request: 20  # SCAN_MAXTARGETSPERREQUEST
+  history-page-size-max: 100   # SCAN_HISTORYPAGESIZEMAX    cap on ?limit= for history
+
 management:
   endpoints:
     web:
