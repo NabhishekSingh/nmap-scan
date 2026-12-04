@@ -17,13 +17,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 import static com.nabhishek.portscan.scan.NmapXml.attr;
 import static com.nabhishek.portscan.scan.NmapXml.child;
 import static com.nabhishek.portscan.scan.NmapXml.children;
+import static com.nabhishek.portscan.scan.NmapXml.epoch;
 import static com.nabhishek.portscan.scan.NmapXml.portList;
+import static com.nabhishek.portscan.scan.NmapXml.protocol;
 
 /**
  * Turns nmap's XML into port results. Either the whole document is understood or it throws:
@@ -140,14 +141,6 @@ public final class NmapXmlParser {
     private static String versionString(Element service) {
         String joined = (service.getAttribute("product") + " " + service.getAttribute("version")).strip();
         return joined.isEmpty() ? null : joined;
-    }
-
-    private static Protocol protocol(String raw) {
-        return Protocol.valueOf(raw.toUpperCase(Locale.ROOT));
-    }
-
-    private static Instant epoch(String seconds) {
-        return seconds == null ? null : Instant.ofEpochSecond(Long.parseLong(seconds));
     }
 
     /**

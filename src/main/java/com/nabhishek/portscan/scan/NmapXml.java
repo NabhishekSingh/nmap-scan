@@ -1,10 +1,13 @@
 package com.nabhishek.portscan.scan;
 
+import com.nabhishek.portscan.domain.Protocol;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -34,6 +37,16 @@ final class NmapXml {
     static String attr(Element element, String name) {
         String value = element.getAttribute(name);
         return value.isEmpty() ? null : value;
+    }
+
+    /** "tcp" -> TCP. Anything else (e.g. sctp, which we never request) fails the parse. */
+    static Protocol protocol(String raw) {
+        return Protocol.valueOf(raw.toUpperCase(Locale.ROOT));
+    }
+
+    /** nmap timestamps are epoch seconds. */
+    static Instant epoch(String seconds) {
+        return seconds == null ? null : Instant.ofEpochSecond(Long.parseLong(seconds));
     }
 
     /** nmap's port list syntax: "22,80" or "1-21,23-79,81-1024". */
