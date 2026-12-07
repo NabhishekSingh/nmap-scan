@@ -1,0 +1,205 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1160" viewBox="0 0 1700 1160" font-family="DejaVu Sans">
+  <style>
+    .mono { font-family:'DejaVu Sans Mono', monospace; }
+    .h1   { font-size:27px; font-weight:bold; fill:#16233a; }
+    .h2   { font-size:14px; fill:#5a6b86; }
+    .bt   { font-size:15px; font-weight:bold; fill:#16233a; }
+    .bt2  { font-size:14px; font-weight:bold; fill:#16233a; }
+    .mo   { font-size:10.5px; fill:#5a6b86; }
+    .li   { font-size:10.5px; fill:#16233a; }
+    .mut  { font-size:10px; fill:#8a99b0; }
+  </style>
+
+  <defs>
+    <marker id="ah" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#16233a"/>
+    </marker>
+    <marker id="ahp" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#7a4e96"/>
+    </marker>
+    <marker id="aha" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#b4761f"/>
+    </marker>
+    <marker id="ahg" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#3f7d55"/>
+    </marker>
+  </defs>
+
+  <rect width="1700" height="1160" fill="#ffffff"/>
+
+  <!-- ===================== title ===================== -->
+  <text x="48" y="52" class="h1">Port Scan History Service — at 1M requests per second</text>
+  <text x="48" y="80" class="h2">A million requests per second is a <tspan font-weight="bold">read-path</tspan> number. The scan path is bounded by the network and the target, so a durable queue absorbs the difference.  DESIGN.md §2–§5, §7.</text>
+
+  <!-- ===================== BAND 1 : READ PATH ===================== -->
+  <rect x="40" y="120" width="1620" height="225" rx="14" fill="#f9fbfe" stroke="#3f6098" stroke-width="2" stroke-dasharray="9 6"/>
+  <rect x="56" y="133" width="690" height="18" fill="#f9fbfe"/>
+  <text x="62" y="146" class="mono" font-size="12" fill="#3f6098">READ PATH  ·  stateless or cached at every hop  ·  this is where the 1M req/s lands</text>
+
+  <rect x="70" y="170" width="230" height="140" rx="9" fill="#ffffff" stroke="#16233a" stroke-width="2"/>
+  <text x="185" y="200" class="bt" text-anchor="middle">clients</text>
+  <text x="185" y="224" class="mono mo" text-anchor="middle">GET /scans/{id}</text>
+  <text x="185" y="239" class="mono mo" text-anchor="middle">GET /hosts/{t}/scans</text>
+  <text x="185" y="254" class="mono mo" text-anchor="middle">GET /hosts/{t}/diff</text>
+  <text x="185" y="290" font-size="17" font-weight="bold" fill="#16233a" text-anchor="middle">1,000,000 req/s</text>
+
+  <rect x="402" y="170" width="230" height="140" rx="9" fill="#fdf0e3" stroke="#b4761f" stroke-width="2"/>
+  <text x="517" y="200" class="bt" text-anchor="middle">CDN / edge</text>
+  <text x="517" y="224" class="mono mo" text-anchor="middle">immutable URLs:</text>
+  <text x="517" y="239" class="mono mo" text-anchor="middle">/scans/{id} and</text>
+  <text x="517" y="254" class="mono mo" text-anchor="middle">/diff?from=&amp;to=</text>
+  <text x="517" y="272" class="mono mo" text-anchor="middle">Cache-Control + ETag</text>
+  <text x="517" y="298" font-size="13" font-weight="bold" fill="#b4761f" text-anchor="middle">≈ 99% hit</text>
+
+  <rect x="734" y="170" width="230" height="140" rx="9" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="849" y="200" class="bt" text-anchor="middle">API tier</text>
+  <text x="849" y="224" class="mono mo" text-anchor="middle">the same jar</text>
+  <text x="849" y="239" class="mono mo" text-anchor="middle">no session state</text>
+  <text x="849" y="254" class="mono mo" text-anchor="middle">autoscaled on RPS</text>
+  <text x="849" y="298" font-size="13" font-weight="bold" fill="#3f6098" text-anchor="middle">10,000 req/s</text>
+
+  <rect x="1066" y="170" width="230" height="140" rx="9" fill="#fdf0e3" stroke="#b4761f" stroke-width="2"/>
+  <text x="1181" y="200" class="bt" text-anchor="middle">Redis</text>
+  <text x="1181" y="224" class="mono mo" text-anchor="middle">latest diff +</text>
+  <text x="1181" y="239" class="mono mo" text-anchor="middle">first history page</text>
+  <text x="1181" y="254" class="mono mo" text-anchor="middle">per hot host</text>
+  <text x="1181" y="272" class="mono mo" text-anchor="middle">write-through</text>
+  <text x="1181" y="298" font-size="13" font-weight="bold" fill="#b4761f" text-anchor="middle">≈ 95% hit</text>
+
+  <rect x="1398" y="170" width="230" height="140" rx="9" fill="#e9f3ec" stroke="#3f7d55" stroke-width="2"/>
+  <text x="1513" y="200" class="bt" text-anchor="middle">Read replicas</text>
+  <text x="1513" y="224" class="mono mo" text-anchor="middle">every read is a</text>
+  <text x="1513" y="239" class="mono mo" text-anchor="middle">per-host index</text>
+  <text x="1513" y="254" class="mono mo" text-anchor="middle">lookup</text>
+  <text x="1513" y="298" font-size="13" font-weight="bold" fill="#3f7d55" text-anchor="middle">≈ 500 req/s</text>
+
+  <line x1="302" y1="243" x2="398" y2="243" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="350" y="233" font-size="11" font-weight="bold" fill="#16233a" text-anchor="middle">1M/s</text>
+  <line x1="634" y1="243" x2="730" y2="243" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="682" y="233" font-size="11" font-weight="bold" fill="#16233a" text-anchor="middle">10k/s</text>
+  <line x1="966" y1="243" x2="1062" y2="243" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="1014" y="233" font-size="11" font-weight="bold" fill="#16233a" text-anchor="middle">misses</text>
+  <line x1="1298" y1="243" x2="1394" y2="243" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="1346" y="233" font-size="11" font-weight="bold" fill="#16233a" text-anchor="middle">~500/s</text>
+
+  <!-- ===================== POST connector : read tier -> scan path ===================== -->
+  <polyline points="790,312 790,376 220,376 220,562" fill="none" stroke="#7a4e96" stroke-width="2.5" marker-end="url(#ahp)"/>
+  <text x="236" y="356" font-size="11" fill="#7a4e96">POST /api/v1/scans — the only traffic that cannot be cached,</text>
+  <text x="236" y="370" font-size="11" fill="#7a4e96">and a tiny fraction of the total</text>
+
+  <!-- ===================== invalidation : the loop back to the edge ===================== -->
+  <rect x="402" y="404" width="894" height="86" rx="9" fill="#fdf0e3" stroke="#b4761f" stroke-width="2"/>
+  <text x="849" y="430" class="bt2" text-anchor="middle">Invalidation — the loop that keeps the edge correct</text>
+  <text x="849" y="452" font-size="11" fill="#16233a" text-anchor="middle">On completion the worker publishes "host X, scan Y":  purge /hosts/{t}/* at the CDN,  refresh the Redis entry write-through.</text>
+  <text x="849" y="474" class="mut" text-anchor="middle">Immutable URLs — /scans/{id} and /diff?from=&amp;to= — never need purging at all, which is what makes the 99% edge hit rate reachable.</text>
+
+  <line x1="620" y1="402" x2="620" y2="314" stroke="#b4761f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#aha)"/>
+  <text x="632" y="338" class="mono" font-size="10" fill="#b4761f">purge</text>
+  <line x1="1181" y1="402" x2="1181" y2="314" stroke="#b4761f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#aha)"/>
+  <text x="1193" y="338" class="mono" font-size="10" fill="#b4761f">refresh</text>
+  <line x1="1060" y1="562" x2="1060" y2="494" stroke="#b4761f" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#aha)"/>
+  <text x="1072" y="534" class="mono" font-size="10" fill="#b4761f">scan-completed event</text>
+
+  <!-- ===================== BAND 3 : SCAN PATH ===================== -->
+  <rect x="40" y="510" width="1620" height="220" rx="14" fill="#fbf9fc" stroke="#7a4e96" stroke-width="2" stroke-dasharray="9 6"/>
+  <rect x="56" y="523" width="760" height="18" fill="#fbf9fc"/>
+  <text x="62" y="536" class="mono" font-size="12" fill="#7a4e96">SCAN PATH  ·  physically rate-limited by the network and the target  ·  sized in scans per day, never req/s</text>
+
+  <rect x="70" y="566" width="300" height="130" rx="9" fill="#f3eaf7" stroke="#7a4e96" stroke-width="2"/>
+  <text x="220" y="594" class="bt" text-anchor="middle">Admission control</text>
+  <text x="90" y="620" class="mono mo">reject at submit when the</text>
+  <text x="90" y="635" class="mono mo">estimated wait &gt; N minutes</text>
+  <text x="90" y="657" class="li">· per-caller quota at the gateway</text>
+  <text x="90" y="673" class="li">· a deadline on each queued scan</text>
+  <text x="90" y="689" font-size="10.5" fill="#c0392b">· a fast 503 beats a late scan</text>
+
+  <rect x="490" y="566" width="300" height="130" rx="9" fill="#f3eaf7" stroke="#7a4e96" stroke-width="2"/>
+  <text x="640" y="594" class="bt" text-anchor="middle">Durable queue</text>
+  <text x="510" y="620" class="mono mo">Kafka (key = host_id) or</text>
+  <text x="510" y="635" class="mono mo">SQS FIFO (group = host)</text>
+  <text x="510" y="657" class="li">· per-target ordering</text>
+  <text x="510" y="673" class="li">· one host → one consumer</text>
+  <text x="510" y="689" class="li">· un-acked messages redeliver</text>
+
+  <rect x="910" y="566" width="300" height="130" rx="9" fill="#f3eaf7" stroke="#7a4e96" stroke-width="2"/>
+  <text x="1060" y="594" class="bt" text-anchor="middle">Worker fleet</text>
+  <text x="930" y="620" class="mono mo">same ScanExecutor + parser</text>
+  <text x="930" y="635" class="mono mo">autoscaled on queue lag</text>
+  <text x="930" y="657" class="li">· 32 concurrent nmap per node</text>
+  <text x="930" y="673" class="li">· leases replace restart sweep</text>
+  <text x="930" y="689" font-size="10.5" font-weight="bold" fill="#7a4e96">· 12 nodes = 1M scans/day</text>
+
+  <rect x="1330" y="566" width="300" height="130" rx="9" fill="#fdf0e3" stroke="#b4761f" stroke-width="2"/>
+  <text x="1480" y="594" class="bt" text-anchor="middle">nmap → targets</text>
+  <text x="1350" y="620" class="mono mo">per-target token bucket</text>
+  <text x="1350" y="635" class="mono mo">in Redis</text>
+  <text x="1350" y="657" class="li">· never a DoS amplifier</text>
+  <text x="1350" y="673" class="li">· dedicated egress IPs + rDNS</text>
+  <text x="1350" y="689" class="li">· SYN tier separate + isolated</text>
+
+  <line x1="372" y1="636" x2="486" y2="636" stroke="#7a4e96" stroke-width="2" marker-end="url(#ahp)"/>
+  <text x="429" y="626" class="mono" font-size="9.5" fill="#7a4e96" text-anchor="middle">publish</text>
+  <line x1="792" y1="636" x2="906" y2="636" stroke="#7a4e96" stroke-width="2" marker-end="url(#ahp)"/>
+  <text x="849" y="626" class="mono" font-size="9.5" fill="#7a4e96" text-anchor="middle">lease + consume</text>
+  <line x1="1212" y1="636" x2="1326" y2="636" stroke="#7a4e96" stroke-width="2" marker-end="url(#ahp)"/>
+  <text x="1269" y="626" class="mono" font-size="9.5" fill="#7a4e96" text-anchor="middle">argv exec</text>
+
+  <!-- worker fleet -> postgres -->
+  <line x1="1060" y1="698" x2="1060" y2="872" stroke="#3f7d55" stroke-width="2.5" marker-end="url(#ahg)"/>
+  <text x="1072" y="790" class="mono" font-size="10" fill="#3f7d55">results: one row per port</text>
+
+  <!-- ===================== BAND 4 : STORAGE ===================== -->
+  <rect x="40" y="830" width="1620" height="270" rx="14" fill="#fafdfb" stroke="#3f7d55" stroke-width="2" stroke-dasharray="9 6"/>
+  <rect x="56" y="843" width="700" height="18" fill="#fafdfb"/>
+  <text x="62" y="856" class="mono" font-size="12" fill="#3f7d55">STORAGE  ·  sharded by host_id, because every query the API makes is per host</text>
+
+  <rect x="70" y="876" width="300" height="204" rx="9" fill="#f7f9fc" stroke="#c9d4e4" stroke-width="1.5"/>
+  <text x="90" y="902" font-size="13" font-weight="bold" fill="#16233a">Capacity arithmetic</text>
+  <text x="90" y="926" class="mono" font-size="10" fill="#5a6b86">32 concurrent nmap / node</text>
+  <text x="90" y="941" class="mono" font-size="10" fill="#5a6b86">mean scan 20 s, p99 at 120 s</text>
+  <text x="90" y="965" class="mono" font-size="10" fill="#16233a">32 × 3600 / 20</text>
+  <text x="90" y="980" class="mono" font-size="10" fill="#16233a">  = 5,760 scans/hour/node</text>
+  <text x="90" y="1004" class="mono" font-size="10" fill="#16233a">1,000,000 scans/day</text>
+  <text x="90" y="1019" class="mono" font-size="10" fill="#16233a">  = 41,667/hour = 7.2 nodes</text>
+  <text x="90" y="1034" class="mono" font-size="10" fill="#16233a">  + 50% headroom → 12 nodes</text>
+  <text x="90" y="1058" class="mono" font-size="10" fill="#c0392b">all-timeout worst case → 44</text>
+
+  <rect x="490" y="876" width="300" height="204" rx="9" fill="#e9f3ec" stroke="#3f7d55" stroke-width="2"/>
+  <text x="640" y="904" class="bt2" text-anchor="middle">ClickHouse</text>
+  <text x="510" y="928" class="mono mo">for the questions that defeat</text>
+  <text x="510" y="943" class="mono mo">per-host sharding</text>
+  <text x="510" y="968" class="li">"which hosts opened 3389</text>
+  <text x="510" y="984" class="li">this week?"</text>
+  <text x="510" y="1008" class="li">"fleet-wide FILTERED trend"</text>
+  <text x="510" y="1040" class="mut">Postgres stays the system of</text>
+  <text x="510" y="1055" class="mut">record for per-host reads.</text>
+
+  <rect x="910" y="876" width="300" height="204" rx="9" fill="#e9f3ec" stroke="#3f7d55" stroke-width="2"/>
+  <text x="1060" y="904" class="bt2" text-anchor="middle">Postgres — primary</text>
+  <text x="930" y="928" class="mono mo">sharded by host_id: a host's</text>
+  <text x="930" y="943" class="mono mo">scans and port rows live</text>
+  <text x="930" y="958" class="mono mo">together, nothing crosses</text>
+  <text x="930" y="982" class="li">· streams to the read replicas</text>
+  <text x="930" y="998" class="li">  serving the read path above</text>
+  <text x="930" y="1022" class="li">· store deviations, not every</text>
+  <text x="930" y="1038" class="li">  port: ~1,024 rows → ~3</text>
+  <text x="930" y="1062" class="mut">the diff expands them on read</text>
+
+  <rect x="1330" y="876" width="300" height="204" rx="9" fill="#e9f3ec" stroke="#3f7d55" stroke-width="2"/>
+  <text x="1480" y="904" class="bt2" text-anchor="middle">Object storage</text>
+  <text x="1350" y="928" class="mono mo">retention and rollup</text>
+  <text x="1350" y="952" class="li">· raw XML: 30 days hot, then</text>
+  <text x="1350" y="968" class="li">  S3 — long enough to replay</text>
+  <text x="1350" y="984" class="li">  a parser fix</text>
+  <text x="1350" y="1008" class="li">· port rows: 1 year</text>
+  <text x="1350" y="1024" class="li">· after that keep only scans</text>
+  <text x="1350" y="1040" class="li">  whose diff was non-empty</text>
+
+  <line x1="908" y1="978" x2="794" y2="978" stroke="#3f7d55" stroke-width="2" marker-end="url(#ahg)"/>
+  <text x="851" y="968" class="mono" font-size="9" fill="#3f7d55" text-anchor="middle">completed event</text>
+  <line x1="1212" y1="978" x2="1326" y2="978" stroke="#3f7d55" stroke-width="2" marker-end="url(#ahg)"/>
+  <text x="1269" y="968" class="mono" font-size="9" fill="#3f7d55" text-anchor="middle">raw XML, 30d</text>
+
+  <!-- ===================== footer ===================== -->
+  <text x="48" y="1132" font-size="12" fill="#5a6b86">Nothing above changes the API. <tspan class="mono" font-size="11">ScanService.submit</tspan> publishes to a queue instead of calling <tspan class="mono" font-size="11">ScanWorkerPool</tspan>; <tspan class="mono" font-size="11">ScanExecutor</tspan>, <tspan class="mono" font-size="11">NmapXmlParser</tspan> and <tspan class="mono" font-size="11">DiffCalculator</tspan> are carried over unchanged.</text>
+</svg>

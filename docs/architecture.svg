@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1100" viewBox="0 0 1460 1100" font-family="DejaVu Sans">
+  <style>
+    .t    { fill:#16233a; }
+    .mut  { fill:#5a6b86; }
+    .mono { font-family:'DejaVu Sans Mono', monospace; }
+    .h1   { font-size:27px; font-weight:bold; fill:#16233a; }
+    .h2   { font-size:14px; fill:#5a6b86; }
+    .box  { font-size:14px; font-weight:bold; fill:#16233a; }
+    .sub  { font-size:10px; fill:#5a6b86; }
+    .tag  { font-size:11px; }
+    .red  { fill:#c0392b; }
+  </style>
+
+  <defs>
+    <marker id="ah" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#16233a"/>
+    </marker>
+    <marker id="ahp" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#7a4e96"/>
+    </marker>
+    <marker id="aha" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#b4761f"/>
+    </marker>
+    <marker id="ahg" markerWidth="11" markerHeight="9" refX="10" refY="4.5" orient="auto">
+      <path d="M0,0 L11,4.5 L0,9 Z" fill="#3f7d55"/>
+    </marker>
+  </defs>
+
+  <rect width="1460" height="1100" fill="#ffffff"/>
+
+  <!-- ===================== title ===================== -->
+  <text x="48" y="52" class="h1">Port Scan History Service — as built</text>
+  <text x="48" y="80" class="h2">One API container and one Postgres container, started by <tspan class="mono">docker compose up --build</tspan>.  Component notes: DESIGN.md §1.</text>
+
+  <!-- ===================== client ===================== -->
+  <rect x="175" y="108" width="400" height="52" rx="26" fill="#ffffff" stroke="#16233a" stroke-width="2"/>
+  <text x="375" y="140" class="box" text-anchor="middle">client  ·  curl / Postman / CI</text>
+
+  <line x1="230" y1="160" x2="230" y2="298" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <line x1="520" y1="160" x2="520" y2="298" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <text x="243" y="196" class="mono tag t">POST /api/v1/scans</text>
+  <text x="533" y="196" class="mono tag t">GET /scans/{id} · /hosts/{t}/scans · /hosts/{t}/diff</text>
+
+  <!-- ===================== compose boundary ===================== -->
+  <rect x="40" y="218" width="1380" height="800" rx="14" fill="none" stroke="#9aa8bd" stroke-width="2" stroke-dasharray="9 6"/>
+  <rect x="56" y="227" width="322" height="18" fill="#ffffff"/>
+  <text x="62" y="240" class="mono" font-size="12" fill="#8a99b0">docker compose network  ·  project: portscan</text>
+
+  <!-- ===================== api container ===================== -->
+  <rect x="70" y="262" width="900" height="712" rx="12" fill="#fbfcfe" stroke="#3f6098" stroke-width="2" stroke-dasharray="7 5"/>
+  <rect x="82" y="271" width="581" height="18" fill="#fbfcfe"/>
+  <text x="88" y="284" class="mono" font-size="12" fill="#3f6098">api container  ·  eclipse-temurin:21-jre + nmap  ·  uid 10001  ·  cap_drop: ALL</text>
+
+  <!-- row A : controllers -->
+  <rect x="100" y="304" width="260" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="230" y="329" class="box" text-anchor="middle">ScanController</text>
+  <text x="230" y="349" class="mono sub" text-anchor="middle">POST → 202 Accepted</text>
+
+  <rect x="390" y="304" width="260" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="520" y="329" class="box" text-anchor="middle">HostController</text>
+  <text x="520" y="349" class="mono sub" text-anchor="middle">history · diff</text>
+
+  <rect x="680" y="304" width="260" height="60" rx="8" fill="#eef2f8" stroke="#8a99b0" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="810" y="326" font-size="13" font-weight="bold" fill="#16233a" text-anchor="middle">ApiExceptionHandler</text>
+  <text x="810" y="343" class="mono sub" text-anchor="middle">@RestControllerAdvice</text>
+  <text x="810" y="357" class="mono sub" text-anchor="middle">every error → problem+json</text>
+
+  <!-- A -> B -->
+  <polyline points="230,364 230,384 470,384 470,404" fill="none" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <line x1="520" y1="364" x2="520" y2="404" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+
+  <!-- row B : service + collaborators -->
+  <rect x="100" y="404" width="260" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="230" y="424" class="box" text-anchor="middle">TargetValidator</text>
+  <text x="230" y="441" class="mono sub" text-anchor="middle">allowlist: IPv4 / IPv6 / DNS</text>
+  <text x="230" y="455" class="mono sub" text-anchor="middle">no target can start with '-'</text>
+
+  <rect x="390" y="404" width="260" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="520" y="424" class="box" text-anchor="middle">ScanService</text>
+  <text x="520" y="441" class="mono sub" text-anchor="middle">validate all-or-nothing</text>
+  <text x="520" y="455" class="mono sub" text-anchor="middle">dedupe in-flight · commit QUEUED</text>
+
+  <rect x="680" y="404" width="260" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="810" y="424" class="box" text-anchor="middle">DiffCalculator</text>
+  <text x="810" y="441" class="mono sub" text-anchor="middle">pure function, no I/O</text>
+  <text x="810" y="455" class="mono sub" text-anchor="middle">compares only the overlap</text>
+
+  <line x1="390" y1="434" x2="362" y2="434" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <line x1="650" y1="434" x2="678" y2="434" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+
+  <!-- B -> C -->
+  <line x1="520" y1="464" x2="520" y2="504" stroke="#7a4e96" stroke-width="2" marker-end="url(#ahp)"/>
+  <text x="532" y="488" class="mono tag" fill="#7a4e96">hand off the queued scan</text>
+
+  <!-- row C : worker pool -->
+  <rect x="100" y="504" width="840" height="110" rx="10" fill="#f3eaf7" stroke="#7a4e96" stroke-width="2"/>
+  <text x="120" y="530" font-size="15" font-weight="bold" fill="#16233a">ScanWorkerPool</text>
+  <text x="120" y="548" class="mono sub" fill="#7a4e96">the backpressure boundary</text>
+
+  <rect x="400" y="516" width="250" height="44" rx="8" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="525" y="534" class="mono" font-size="11.5" font-weight="bold" fill="#16233a" text-anchor="middle">bounded queue</text>
+  <text x="525" y="551" class="mono sub" text-anchor="middle">ArrayBlockingQueue(100)</text>
+
+  <rect x="670" y="516" width="250" height="44" rx="8" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="795" y="534" class="mono" font-size="11.5" font-weight="bold" fill="#16233a" text-anchor="middle">8 worker threads</text>
+  <text x="795" y="551" class="mono sub" text-anchor="middle">parallel scans, one per target</text>
+
+  <text x="120" y="582" font-size="11" class="red">queue full → scan row FAILED(queue_full) + HTTP 503 Retry-After: 30   (load shedding, not unbounded growth)</text>
+  <text x="120" y="601" font-size="10.5" class="mut">@PreDestroy interrupts workers → the nmap child is killed → FAILED(interrupted); a crash is reconciled at next startup</text>
+
+  <!-- C -> D -->
+  <line x1="520" y1="614" x2="520" y2="654" stroke="#7a4e96" stroke-width="2" marker-end="url(#ahp)"/>
+
+  <!-- row D : one scan, start to finish -->
+  <rect x="100" y="654" width="840" height="120" rx="10" fill="#faf7fc" stroke="#7a4e96" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="116" y="676" class="mono" font-size="11" fill="#7a4e96">one worker · one scan · never throws: every outcome is written to the scan row</text>
+
+  <rect x="116" y="696" width="136" height="50" rx="7" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="184" y="719" class="mono" font-size="11" font-weight="bold" text-anchor="middle" fill="#16233a">markRunning</text>
+  <text x="184" y="735" class="mono sub" text-anchor="middle">status = RUNNING</text>
+
+  <rect x="284" y="696" width="136" height="50" rx="7" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="352" y="719" class="mono" font-size="11" font-weight="bold" text-anchor="middle" fill="#16233a">HostResolver</text>
+  <text x="352" y="735" class="mono sub" text-anchor="middle">once, 5s timeout</text>
+
+  <rect x="452" y="696" width="136" height="50" rx="7" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="520" y="719" class="mono" font-size="11" font-weight="bold" text-anchor="middle" fill="#16233a">NmapScanExecutor</text>
+  <text x="520" y="735" class="mono sub" text-anchor="middle">timeout + tree kill</text>
+
+  <rect x="620" y="696" width="136" height="50" rx="7" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="688" y="719" class="mono" font-size="11" font-weight="bold" text-anchor="middle" fill="#16233a">NmapXmlParser</text>
+  <text x="688" y="735" class="mono sub" text-anchor="middle">whole, or throws</text>
+
+  <rect x="788" y="696" width="136" height="50" rx="7" fill="#ffffff" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="856" y="719" class="mono" font-size="11" font-weight="bold" text-anchor="middle" fill="#16233a">markCompleted</text>
+  <text x="856" y="735" class="mono sub" text-anchor="middle">+ one row per port</text>
+
+  <line x1="252" y1="721" x2="282" y2="721" stroke="#7a4e96" stroke-width="1.8" marker-end="url(#ahp)"/>
+  <line x1="420" y1="721" x2="450" y2="721" stroke="#7a4e96" stroke-width="1.8" marker-end="url(#ahp)"/>
+  <line x1="588" y1="721" x2="618" y2="721" stroke="#7a4e96" stroke-width="1.8" marker-end="url(#ahp)"/>
+  <line x1="756" y1="721" x2="786" y2="721" stroke="#7a4e96" stroke-width="1.8" marker-end="url(#ahp)"/>
+
+  <!-- D -> nmap and back -->
+  <line x1="520" y1="774" x2="520" y2="812" stroke="#b4761f" stroke-width="2" marker-end="url(#aha)"/>
+  <text x="512" y="798" class="mono" font-size="10" fill="#b4761f" text-anchor="end">ProcessBuilder(argv)</text>
+  <line x1="700" y1="812" x2="700" y2="774" stroke="#b4761f" stroke-width="2" marker-end="url(#aha)"/>
+  <text x="712" y="798" class="mono" font-size="10" fill="#b4761f">XML on stdout</text>
+
+  <rect x="440" y="814" width="400" height="70" rx="8" fill="#fdf0e3" stroke="#b4761f" stroke-width="2"/>
+  <text x="640" y="840" class="mono" font-size="13" font-weight="bold" fill="#16233a" text-anchor="middle">nmap  ·  child process, never a shell</text>
+  <text x="640" y="864" class="mono" font-size="11" fill="#8a6214" text-anchor="middle">-oX -  -Pn  --host-timeout Ns  -p A-B  -sT  &lt;resolved-ip&gt;</text>
+
+  <!-- D -> store -->
+  <line x1="184" y1="774" x2="184" y2="902" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+  <line x1="880" y1="774" x2="880" y2="902" stroke="#16233a" stroke-width="2" marker-end="url(#ah)"/>
+
+  <!-- row F : store -->
+  <rect x="100" y="904" width="840" height="60" rx="8" fill="#e7eef9" stroke="#3f6098" stroke-width="2"/>
+  <text x="520" y="928" class="box" text-anchor="middle">ScanStore</text>
+  <text x="520" y="948" class="mono sub" text-anchor="middle">the only door to the database · one transaction per method · JPA entities never leave this package</text>
+
+  <!-- ===================== right column : claims ===================== -->
+  <rect x="1000" y="304" width="400" height="366" rx="10" fill="#f7f9fc" stroke="#c9d4e4" stroke-width="1.5"/>
+  <text x="1020" y="332" font-size="13" font-weight="bold" fill="#16233a">What this diagram is claiming</text>
+
+  <text x="1020" y="362" font-size="11" class="t">1.  Two independent layers stop injection: an</text>
+  <text x="1034" y="381" font-size="11" class="t">allowlist validator, and argv exec with no shell.</text>
+
+  <text x="1020" y="409" font-size="11" class="t">2.  The queue is bounded on purpose — a fast 503</text>
+  <text x="1034" y="428" font-size="11" class="t">beats a scan nobody is still waiting for.</text>
+
+  <text x="1020" y="456" font-size="11" class="t">3.  The parse is all-or-nothing; a partial parse</text>
+  <text x="1034" y="475" font-size="11" class="t">would read downstream as "ports disappeared".</text>
+
+  <text x="1020" y="503" font-size="11" class="t">4.  scan.port_range is stored, so a diff can tell</text>
+  <text x="1034" y="522" font-size="11" class="t">"closed" from "we never looked at it".</text>
+
+  <text x="1020" y="550" font-size="11" class="t">5.  Unprivileged by default: -sT needs no caps, so</text>
+  <text x="1034" y="569" font-size="11" class="t">the container holds none. -sS is opt-in.</text>
+
+  <line x1="1020" y1="589" x2="1380" y2="589" stroke="#c9d4e4" stroke-width="1"/>
+  <text x="1020" y="610" font-size="12" font-weight="bold" fill="#16233a">Instrumentation</text>
+  <text x="1020" y="630" class="mono" font-size="10.5" fill="#3f6098">GET /actuator/prometheus</text>
+  <text x="1020" y="647" class="mono" font-size="10" fill="#5a6b86">portscan_queue_depth · scans_failed{reason}</text>
+  <text x="1020" y="662" class="mono" font-size="10" fill="#5a6b86">scan_duration_seconds · workers_active</text>
+
+  <!-- ===================== db container ===================== -->
+  <rect x="1000" y="700" width="400" height="274" rx="12" fill="#fbfdfb" stroke="#3f7d55" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="1018" y="722" class="mono" font-size="12" fill="#3f7d55">db container  ·  postgres:16-alpine</text>
+
+  <rect x="1020" y="738" width="360" height="216" rx="8" fill="#e9f3ec" stroke="#3f7d55" stroke-width="2"/>
+  <text x="1200" y="764" font-size="15" font-weight="bold" fill="#16233a" text-anchor="middle">PostgreSQL 16</text>
+  <text x="1200" y="784" class="mono sub" text-anchor="middle" fill="#3f7d55">Flyway V1__init.sql owns the schema</text>
+
+  <text x="1042" y="812" class="mono" font-size="11" fill="#16233a">host</text>
+  <text x="1042" y="829" class="mono" font-size="10" fill="#5a6b86">  target UNIQUE · target_type</text>
+  <text x="1042" y="851" class="mono" font-size="11" fill="#16233a">  └─&lt; scan</text>
+  <text x="1042" y="868" class="mono" font-size="10" fill="#5a6b86">       status · scan_type · port_range</text>
+  <text x="1042" y="883" class="mono" font-size="10" fill="#5a6b86">       resolved_ip · nmap_version</text>
+  <text x="1042" y="898" class="mono" font-size="10" fill="#5a6b86">       raw_output JSONB</text>
+  <text x="1042" y="920" class="mono" font-size="11" fill="#16233a">        └─&lt; port_result</text>
+  <text x="1042" y="937" class="mono" font-size="10" fill="#5a6b86">             port · protocol · state</text>
+
+  <line x1="940" y1="934" x2="1018" y2="934" stroke="#3f7d55" stroke-width="2" marker-end="url(#ahg)"/>
+  <text x="979" y="922" class="mono" font-size="10" fill="#3f7d55" text-anchor="middle">JDBC</text>
+
+  <!-- ===================== legend ===================== -->
+  <rect x="48" y="1048" width="14" height="14" rx="3" fill="#e7eef9" stroke="#3f6098" stroke-width="1.5"/>
+  <text x="70" y="1060" font-size="11" class="mut">application code</text>
+  <rect x="200" y="1048" width="14" height="14" rx="3" fill="#e9f3ec" stroke="#3f7d55" stroke-width="1.5"/>
+  <text x="222" y="1060" font-size="11" class="mut">durable storage</text>
+  <rect x="345" y="1048" width="14" height="14" rx="3" fill="#f3eaf7" stroke="#7a4e96" stroke-width="1.5"/>
+  <text x="367" y="1060" font-size="11" class="mut">async work / backpressure</text>
+  <rect x="545" y="1048" width="14" height="14" rx="3" fill="#fdf0e3" stroke="#b4761f" stroke-width="1.5"/>
+  <text x="567" y="1060" font-size="11" class="mut">external process</text>
+  <line x1="700" y1="1055" x2="724" y2="1055" stroke="#c0392b" stroke-width="2.5"/>
+  <text x="732" y="1060" font-size="11" class="mut">load shedding / failure path</text>
+</svg>

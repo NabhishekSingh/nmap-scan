@@ -14,7 +14,8 @@ that closed, one that moved from `CLOSED` to `FILTERED` because a firewall rule 
 diff only compares ports that *both* scans looked at, so a narrower scan never reports ports
 as "closed" just because it didn't check them.
 
-Design: [DESIGN.md](DESIGN.md) · Every decision and its alternative: [DECISIONS.md](DECISIONS.md)
+Design and scaling to 1M req/s, with [architecture diagrams](docs): [DESIGN.md](DESIGN.md) ·
+Every decision and its alternative: [DECISIONS.md](DECISIONS.md)
 
 ---
 

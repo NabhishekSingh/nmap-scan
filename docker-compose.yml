@@ -15,9 +15,9 @@ services:
       timeout: 3s
       retries: 10
     # Not published to the host by default. Uncomment to poke at the database with psql.
-    # ports:
-    #   - "5432:5432"
-
+    ports:
+      - "5432:5432"
+  
   api:
     build: .
     depends_on:

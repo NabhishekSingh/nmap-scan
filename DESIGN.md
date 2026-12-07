@@ -6,13 +6,23 @@
 > — from the scan path, which is physically rate-limited, and to put a durable queue between
 > them that absorbs the difference.
 
-![Architecture](docs/architecture.png)
+![Port Scan History Service at 1M requests per second](docs/architecture-at-scale.png)
 
-*(The image above is a placeholder; the diagram below is the source of truth until it is replaced.)*
+*The target architecture, and the subject of sections 2–5 and 7. The read funnel across the top
+is where the million requests per second actually land; the scan path below it is sized in scans
+per day, because that is the unit the physics allows.*
+
+There are two diagrams. This one is where the service is going; [the one in section 1](docs/architecture.png)
+is what this repository builds and runs today. Both are committed as PNG and as editable SVG
+source in [`docs/`](docs), and are regenerated with the one-liner at the end of this document.
 
 ---
 
 ## 1. Component overview (as built)
+
+![Port Scan History Service as built](docs/architecture.png)
+
+The same thing in text, for grepping:
 
 ```
  client
@@ -215,3 +225,19 @@ single team:
 - **Identifiable egress** with reverse DNS and an abuse contact.
 - Already in place: allowlist validation, argv execution, unprivileged connect scans, bounded
   queue, no NSE scripts or OS detection.
+
+---
+
+## 10. Regenerating the diagrams
+
+`docs/architecture.svg` and `docs/architecture-at-scale.svg` are the sources; the PNGs beside
+them are committed so the diagrams render on any Git host. Edit the SVG, then re-render with
+the same container the rest of the project uses — no local toolchain required:
+
+```bash
+docker run --rm -e U="$(id -u):$(id -g)" -v "$PWD/docs:/d" alpine:3 sh -c \
+  'apk add --no-cache rsvg-convert ttf-dejavu >/dev/null
+   for f in architecture architecture-at-scale; do
+     rsvg-convert -z 2 "/d/$f.svg" -o "/d/$f.png" && chown "$U" "/d/$f.png"
+   done'
+```
